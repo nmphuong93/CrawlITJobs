@@ -16,7 +16,7 @@ def test_compute_kpis_handles_empty_dataframe():
 
 
 def test_dashboard_empty_state_renders(monkeypatch):
-    monkeypatch.delenv("SUPABASE_URL", raising=False)
-    monkeypatch.delenv("SUPABASE_ANON_KEY", raising=False)
+    monkeypatch.setenv("SUPABASE_URL", "")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "")
     at = AppTest.from_file(DASHBOARD_PATH).run(timeout=20)
     assert not at.exception

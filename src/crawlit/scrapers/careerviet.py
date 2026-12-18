@@ -17,13 +17,13 @@ class CareerVietScraper(BaseScraper):
     def parse_listing(self, content: str) -> list[RawJob]:
         soup = BeautifulSoup(content, "html.parser")
         jobs: list[RawJob] = []
-        for idx, card in enumerate(soup.select(".job-item")):
-            link_el = card.select_one("a.job_link, h2 a")
+        for idx, card in enumerate(soup.select(".job-item, .campaign-job-card__info")):
+            link_el = card.select_one("a.job_link, .campaign-job-card__title a, h2 a")
             if not link_el or not link_el.get("href"):
                 continue
             href = urljoin(self.base_url, str(link_el["href"]).strip())
             title = link_el.get_text(" ", strip=True)
-            company_el = card.select_one(".company-name")
+            company_el = card.select_one(".company-name, .campaign-job-card__company")
             loc_el = card.select_one(".location")
             sal_el = card.select_one(".salary")
             desc_el = card.select_one(".caption, .description")

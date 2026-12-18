@@ -46,20 +46,24 @@ class VietnamWorksScraper(BaseScraper):
 
     def fetch_jobs(self, max_pages: int = 5) -> list[RawJob]:
         all_jobs: list[RawJob] = []
+        headers = {
+            "Content-Type": "application/json",
+            "Origin": "https://www.vietnamworks.com",
+            "Referer": "https://www.vietnamworks.com/",
+        }
         for page in range(max_pages):
             body = {
                 "userId": 0,
                 "query": "",
                 "filter": [
-                    {"field": "workingLocations.cityId", "value": "19"},
-                    {"field": "jobFunction.parentId", "value": "5"},
+                    {"field": "workingLocations.cityId", "value": "15"},
                 ],
                 "ranges": [],
                 "order": [],
                 "hitsPerPage": 50,
                 "page": page,
             }
-            text = self.post_json_text(self.api_url, json_body=body)
+            text = self.post_json_text(self.api_url, json_body=body, headers=headers)
             items = self.parse_listing(text)
             if not items:
                 break

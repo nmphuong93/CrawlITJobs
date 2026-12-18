@@ -27,8 +27,11 @@ def load_jobs_data() -> pd.DataFrame:
     key = settings.supabase_anon_key or _get_secret("SUPABASE_ANON_KEY", "")
     if not url or not key:
         return pd.DataFrame()
-    repo = SupabaseRepository(url=str(url), key=str(key))
-    return repo.fetch_jobs_dataframe()
+    try:
+        repo = SupabaseRepository(url=str(url), key=str(key))
+        return repo.fetch_jobs_dataframe()
+    except Exception:
+        return pd.DataFrame()
 
 
 def _midpoint_series(df: pd.DataFrame) -> pd.Series:
