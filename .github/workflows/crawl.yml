@@ -2,8 +2,8 @@ name: Crawl Can Tho IT Jobs
 
 on:
   schedule:
-    # 08:00 AM Vietnam time (UTC+7) every day
-    - cron: "0 1 * * *"
+    # Every 8 hours: 08:00, 16:00, 00:00 Vietnam time (UTC+7)
+    - cron: "0 1,9,17 * * *"
   workflow_dispatch:
     inputs:
       sources:

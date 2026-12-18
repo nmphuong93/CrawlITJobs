@@ -23,7 +23,7 @@ Trong repo GitHub → **Settings → Secrets and variables → Actions → New r
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 
-Workflow `.github/workflows/crawl.yml` sẽ tự chạy mỗi ngày lúc **08:00 sáng (giờ Việt Nam)** hoặc chạy thủ công qua tab **Actions → Crawl Can Tho IT Jobs → Run workflow**.
+Workflow `.github/workflows/crawl.yml` sẽ tự chạy định kỳ **mỗi 8 giờ** (08:00, 16:00 và 00:00 giờ Việt Nam) hoặc chạy thủ công qua tab **Actions → Crawl Can Tho IT Jobs → Run workflow**.
 
 ### 3. Triển khai Dashboard lên Streamlit Community Cloud
 1. Truy cập [share.streamlit.io](https://share.streamlit.io/), chọn repo `nmphuong93/CrawlITJobs`, branch `main`, main file path: `app/dashboard.py`.
