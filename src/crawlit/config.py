@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from dotenv import load_dotenv
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Application settings loaded from environment variables."""
+
+    supabase_url: str
+    supabase_anon_key: str
+    supabase_service_role_key: str
+    request_delay_min: float = 1.0
+    request_delay_max: float = 3.0
+    stale_days: int = 7
+    usd_to_vnd: int = 25_000
+
+    @classmethod
+    def from_env(cls) -> Settings:
+        load_dotenv()
+        return cls(
+            supabase_url=os.getenv("SUPABASE_URL", "").strip(),
+            supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", "").strip(),
+            supabase_service_role_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
+            request_delay_min=float(os.getenv("REQUEST_DELAY_MIN", "1.0")),
+            request_delay_max=float(os.getenv("REQUEST_DELAY_MAX", "3.0")),
+            stale_days=int(os.getenv("STALE_DAYS", "7")),
+            usd_to_vnd=int(os.getenv("USD_TO_VND", "25000")),
+        )
