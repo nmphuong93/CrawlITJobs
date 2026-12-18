@@ -56,7 +56,13 @@ class ViecLamCanThoScraper(BaseScraper):
             )
         return jobs
 
-    def fetch_jobs(self, max_pages: int = 5) -> list[RawJob]:
+    def parse_detail(self, content: str) -> str:
+        """Extract full job description and requirements from a vieclamcantho detail page."""
+        soup = BeautifulSoup(content, "html.parser")
+        sections = [el.get_text(" ", strip=True) for el in soup.select("div.job-description")]
+        return "\n".join(s for s in sections if s)
+
+    def fetch_jobs(self, max_pages: int = 5, fetch_details: bool = True) -> list[RawJob]:
         all_jobs: list[RawJob] = []
         for page in range(1, max_pages + 1):
             url = f"{self.base_url}/viec-lam-it-infrastructure-and-operations?ts=1&cate=a257&page={page}"
@@ -67,4 +73,15 @@ class ViecLamCanThoScraper(BaseScraper):
             all_jobs.extend(items)
             if page < max_pages:
                 self.polite_sleep()
+
+        if fetch_details:
+            for job in all_jobs:
+                try:
+                    detail_html = self.get_text(job.job_url)
+                    detail_text = self.parse_detail(detail_html)
+                    if detail_text:
+                        job.description_text = detail_text
+                    self.polite_sleep()
+                except Exception:
+                    continue
         return all_jobs
