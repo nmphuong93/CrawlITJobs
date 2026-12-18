@@ -213,12 +213,28 @@ def render_dashboard(df: pd.DataFrame) -> None:
 
     # 7. Detail table
     st.subheader("Danh sách việc làm chi tiết")
+    detail_df = filtered.copy()
+    detail_df["job_url"] = detail_df.apply(_extract_job_url, axis=1)
     display_cols = [
         c
-        for c in ["title", "company_name", "district", "work_mode", "role_category", "level", "salary_raw", "primary_source"]
-        if c in filtered.columns
+        for c in ["title", "company_name", "district", "work_mode", "role_category", "level", "salary_raw", "primary_source", "job_url"]
+        if c in detail_df.columns
     ]
-    st.dataframe(filtered[display_cols], use_container_width=True)
+    st.dataframe(
+        detail_df[display_cols],
+        use_container_width=True,
+        column_config={"job_url": st.column_config.LinkColumn("Link gốc", display_text="Mở tin gốc")},
+    )
+
+
+def _extract_job_url(row: pd.Series) -> str:
+    urls = row.get("source_urls")
+    primary = row.get("primary_source")
+    if isinstance(urls, dict) and urls:
+        if primary and primary in urls:
+            return str(urls[primary])
+        return str(next(iter(urls.values())))
+    return ""
 
 
 def main() -> None:
