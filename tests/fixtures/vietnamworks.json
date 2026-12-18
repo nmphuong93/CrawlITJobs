@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "jobId": 404,
+      "jobTitle": "Senior ReactJS Frontend Developer",
+      "companyName": "Delta Software",
+      "jobUrl": "https://www.vietnamworks.com/senior-reactjs-404-jv",
+      "workingLocations": [{"cityNameVI": "Cần Thơ", "address": "Ninh Kiều, Cần Thơ"}],
+      "prettySalary": "1,200 - 1,800 USD",
+      "jobDescription": "React, TypeScript, Next.js, REST API."
+    }
+  ]
+}
