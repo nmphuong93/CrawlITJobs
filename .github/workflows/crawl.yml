@@ -1,0 +1,66 @@
+name: Crawl Can Tho IT Jobs
+
+on:
+  schedule:
+    # 08:00 AM Vietnam time (UTC+7) every day
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Comma-separated sources or 'all'"
+        required: true
+        default: "all"
+      max_pages:
+        description: "Max pages per source"
+        required: true
+        default: "5"
+      export_excel:
+        description: "Also export 4-sheet Excel artifact"
+        type: boolean
+        default: true
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Run crawl pipeline
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          SOURCES="${{ github.event.inputs.sources || 'all' }}"
+          MAX_PAGES="${{ github.event.inputs.max_pages || '5' }}"
+          python scripts/run_crawl.py --sources "$SOURCES" --max-pages "$MAX_PAGES"
+
+      - name: Export Excel report
+        if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.export_excel == 'true' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          python scripts/run_export.py --output can_tho_it_jobs.xlsx
+
+      - name: Upload Excel artifact
+        if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.export_excel == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: can-tho-it-jobs-excel
+          path: can_tho_it_jobs.xlsx
+          retention-days: 30
