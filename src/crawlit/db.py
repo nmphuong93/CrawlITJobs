@@ -46,8 +46,9 @@ class SupabaseRepository:
         if not jobs:
             return
         now_iso = datetime.now(timezone.utc).isoformat()
-        rows = [
-            {
+        deduped: dict[tuple[str, str], dict[str, Any]] = {}
+        for j in jobs:
+            deduped[(j.source, j.source_job_id)] = {
                 "run_id": run_id,
                 "source": j.source,
                 "source_job_id": j.source_job_id,
@@ -55,9 +56,7 @@ class SupabaseRepository:
                 "raw_payload": j.raw_payload,
                 "crawled_at": now_iso,
             }
-            for j in jobs
-        ]
-        self.client.table("raw_jobs").upsert(rows, on_conflict="source,source_job_id").execute()
+        self.client.table("raw_jobs").upsert(list(deduped.values()), on_conflict="source,source_job_id").execute()
 
     def upsert_normalized_jobs(self, jobs: list[NormalizedJob]) -> tuple[int, int]:
         if not jobs:
