@@ -5,6 +5,7 @@ import time
 from abc import ABC, abstractmethod
 
 import httpx
+from scrapling.parser import Selector
 
 from crawlit.config import Settings
 from crawlit.models import RawJob
@@ -74,6 +75,10 @@ class BaseScraper(ABC):
                 if attempt < 2:
                     time.sleep(2**attempt)
         raise RuntimeError(f"[{self.source_name}] Failed to POST {url}: {last_exc}") from last_exc
+
+    def parse_html(self, content: str) -> Selector:
+        """Parse HTML content into a Scrapling Selector."""
+        return Selector(content)
 
     @abstractmethod
     def parse_listing(self, content: str) -> list[RawJob]:
