@@ -38,11 +38,16 @@ jobs:
           pip install -r requirements.txt
           pip install -e .
 
+      - name: Install Scrapling stealth browser
+        run: scrapling install
+
       - name: Run crawl pipeline
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          TOPCV_PROXY: ${{ secrets.TOPCV_PROXY }}
+          TOPCV_STEALTHY: ${{ vars.TOPCV_STEALTHY }}
         run: |
           SOURCES="${{ github.event.inputs.sources || 'all' }}"
           MAX_PAGES="${{ github.event.inputs.max_pages || '5' }}"

@@ -17,6 +17,8 @@ class Settings:
     request_delay_max: float = 3.0
     stale_days: int = 7
     usd_to_vnd: int = 25_000
+    topcv_proxy: str = ""
+    topcv_stealthy: bool = False
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -29,4 +31,7 @@ class Settings:
             request_delay_max=float(os.getenv("REQUEST_DELAY_MAX", "3.0")),
             stale_days=int(os.getenv("STALE_DAYS", "7")),
             usd_to_vnd=int(os.getenv("USD_TO_VND", "25000")),
+            topcv_proxy=os.getenv("TOPCV_PROXY", "").strip(),
+            topcv_stealthy=os.getenv("TOPCV_STEALTHY", "0").strip().lower()
+            in {"1", "true", "yes", "on"},
         )

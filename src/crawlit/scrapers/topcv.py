@@ -5,7 +5,7 @@ import random
 import time
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
-from scrapling.fetchers import Fetcher
+from scrapling.fetchers import Fetcher, StealthyFetcher
 
 from crawlit.models import RawJob
 from crawlit.scrapers.base import BaseScraper
@@ -34,28 +34,50 @@ class TopCVScraper(BaseScraper):
         parts = urlsplit(url)
         return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
 
-    def fetch_html(self, url: str) -> str:
-        """Fetch a TopCV page with Scrapling Fetcher (browser impersonation bypasses Cloudflare)."""
+    def __init__(self, settings=None) -> None:
+        super().__init__(settings)
+        self._use_stealthy = self.settings.topcv_stealthy
+
+    @staticmethod
+    def _response_to_html(response) -> str:
+        body = getattr(response, "body", None)
+        if isinstance(body, bytes):
+            return body.decode(getattr(response, "encoding", None) or "utf-8", errors="ignore")
+        if body:
+            return str(body)
+        return str(getattr(response, "html_content", "") or "")
+
+    def _html_or_raise(self, response, url: str) -> str:
+        html = self._response_to_html(response)
+        head = html[:5000]
+        is_challenge = (
+            "Just a moment" in head
+            or "cf-chl" in head
+            or "Attention Required" in head
+        )
+        if response.status in _RETRYABLE_STATUSES or is_challenge:
+            raise RuntimeError(f"TopCV blocked the request (HTTP {response.status})")
+        if response.status >= 400:
+            raise RuntimeError(f"HTTP {response.status} for {url}")
+        if not html.strip():
+            raise RuntimeError(f"Empty response for {url}")
+        return html
+
+    def _fetch_with_fetcher(self, url: str) -> str:
         last_error: Exception | None = None
         for attempt in range(3):
             impersonate = _IMPERSONATIONS[attempt % len(_IMPERSONATIONS)]
             try:
-                response = Fetcher.get(
-                    url,
-                    impersonate=impersonate,
-                    timeout=30,
-                    retries=1,
-                    headers={"Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8"},
-                )
-                body = response.body or b""
-                html = body.decode(response.encoding or "utf-8", errors="ignore") if isinstance(body, bytes) else str(body)
-                head = html[:5000]
-                is_challenge = "Just a moment" in head or "cf-chl" in head
-                if response.status in _RETRYABLE_STATUSES or is_challenge:
-                    raise RuntimeError(f"TopCV blocked the request (HTTP {response.status})")
-                if response.status >= 400:
-                    raise RuntimeError(f"HTTP {response.status} for {url}")
-                return html
+                kwargs = {
+                    "impersonate": impersonate,
+                    "timeout": 30,
+                    "retries": 1,
+                    "headers": {"Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8"},
+                }
+                if self.settings.topcv_proxy:
+                    kwargs["proxy"] = self.settings.topcv_proxy
+                response = Fetcher.get(url, **kwargs)
+                return self._html_or_raise(response, url)
             except Exception as exc:  # noqa: BLE001 - retry on network/HTTP/Cloudflare errors
                 last_error = exc
                 if attempt < 2:
@@ -67,7 +89,77 @@ class TopCVScraper(BaseScraper):
                         delay,
                     )
                     time.sleep(delay)
-        raise RuntimeError(f"[{self.source_name}] Failed to fetch {url}: {last_error}") from last_error
+        raise RuntimeError(str(last_error)) from last_error
+
+    def _fetch_with_stealthy(self, url: str) -> str:
+        last_error: Exception | None = None
+        for attempt in range(2):
+            try:
+                kwargs = {
+                    "headless": True,
+                    "solve_cloudflare": True,
+                    "timeout": 60_000,
+                    "network_idle": True,
+                    "extra_headers": {"Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8"},
+                }
+                if self.settings.topcv_proxy:
+                    kwargs["proxy"] = self.settings.topcv_proxy
+                response = StealthyFetcher.fetch(url, **kwargs)
+                return self._html_or_raise(response, url)
+            except Exception as exc:  # noqa: BLE001 - retry stealth browser once
+                last_error = exc
+                if attempt == 0:
+                    delay = 5 + random.uniform(0, 1.5)
+                    logger.warning(
+                        "TopCV StealthyFetcher failed (attempt %s/2): %s. Retrying in %.1fs",
+                        attempt + 1,
+                        exc,
+                        delay,
+                    )
+                    time.sleep(delay)
+        raise RuntimeError(str(last_error)) from last_error
+
+    def fetch_html(self, url: str) -> str:
+        """Fetch a TopCV page with Scrapling Fetcher, falling back to StealthyFetcher if blocked."""
+        errors: list[str] = []
+
+        if self.settings.topcv_stealthy or self._use_stealthy:
+            try:
+                html = self._fetch_with_stealthy(url)
+                self._use_stealthy = True
+                return html
+            except Exception as exc:  # noqa: BLE001 - fall back to lightweight Fetcher
+                errors.append(str(exc))
+                logger.warning(
+                    "TopCV StealthyFetcher failed for %s: %s. Falling back to Fetcher.",
+                    url,
+                    exc,
+                )
+
+        try:
+            return self._fetch_with_fetcher(url)
+        except Exception as exc:  # noqa: BLE001 - fall back to stealth browser
+            errors.append(str(exc))
+            logger.warning(
+                "TopCV Fetcher failed for %s: %s. Trying StealthyFetcher fallback...",
+                url,
+                exc,
+            )
+
+        if not self.settings.topcv_stealthy and not self._use_stealthy:
+            try:
+                html = self._fetch_with_stealthy(url)
+                self._use_stealthy = True
+                return html
+            except Exception as exc:  # noqa: BLE001
+                errors.append(str(exc))
+                logger.warning(
+                    "TopCV StealthyFetcher fallback failed for %s: %s",
+                    url,
+                    exc,
+                )
+
+        raise RuntimeError(f"[{self.source_name}] Failed to fetch {url}: {'; '.join(errors)}")
 
     def parse_listing(self, content: str) -> list[RawJob]:
         page = self.parse_html(content)

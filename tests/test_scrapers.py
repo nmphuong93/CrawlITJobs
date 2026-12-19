@@ -143,6 +143,52 @@ def test_topcv_fetch_html_retries_on_cloudflare_block(monkeypatch):
     assert calls[1]["impersonate"] == "chrome136"
 
 
+def test_topcv_fetch_html_uses_proxy_and_triggers_stealth_fallback(monkeypatch):
+    import crawlit.scrapers.topcv as topcv_module
+    from crawlit.config import Settings
+
+    fetcher_calls = []
+    stealthy_calls = []
+
+    class _BlockedFetcher:
+        @staticmethod
+        def get(url, **kwargs):
+            fetcher_calls.append(kwargs)
+            return SimpleNamespace(status=403, encoding="utf-8", body=b"<html>Just a moment...</html>")
+
+    class _FakeStealthyFetcher:
+        @staticmethod
+        def fetch(url, **kwargs):
+            stealthy_calls.append(kwargs)
+            return SimpleNamespace(status=200, encoding="utf-8", body=b"<html>stealth ok</html>")
+
+    monkeypatch.setattr(topcv_module, "Fetcher", _BlockedFetcher)
+    monkeypatch.setattr(topcv_module, "StealthyFetcher", _FakeStealthyFetcher)
+    monkeypatch.setattr(topcv_module.time, "sleep", lambda _: None)
+
+    settings = Settings(
+        supabase_url="",
+        supabase_anon_key="",
+        supabase_service_role_key="",
+        topcv_proxy="http://user:pass@proxy.example:8080",
+    )
+    scraper = TopCVScraper(settings)
+    html = scraper.fetch_html("https://www.topcv.vn/test")
+
+    assert html == "<html>stealth ok</html>"
+    assert len(fetcher_calls) == 3
+    assert all(call["proxy"] == "http://user:pass@proxy.example:8080" for call in fetcher_calls)
+    assert len(stealthy_calls) == 1
+    assert stealthy_calls[0]["proxy"] == "http://user:pass@proxy.example:8080"
+    assert stealthy_calls[0]["solve_cloudflare"] is True
+    assert scraper._use_stealthy is True
+
+    # Subsequent pages go straight to StealthyFetcher without retrying blocked Fetcher.
+    scraper.fetch_html("https://www.topcv.vn/page/2")
+    assert len(fetcher_calls) == 3
+    assert len(stealthy_calls) == 2
+
+
 def test_vieclamcantho_parse_detail_extracts_jd_sections():
     html = """
     <div class="job-description"><h4>Mô tả công việc</h4><p>Phát triển API Python FastAPI.</p></div>
