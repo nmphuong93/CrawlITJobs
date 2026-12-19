@@ -48,6 +48,8 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           TOPCV_PROXY: ${{ secrets.TOPCV_PROXY }}
           TOPCV_STEALTHY: ${{ vars.TOPCV_STEALTHY }}
+          TOPDEV_PROXY: ${{ secrets.TOPDEV_PROXY }}
+          TOPDEV_STEALTHY: ${{ vars.TOPDEV_STEALTHY }}
         run: |
           SOURCES="${{ github.event.inputs.sources || 'all' }}"
           MAX_PAGES="${{ github.event.inputs.max_pages || '5' }}"

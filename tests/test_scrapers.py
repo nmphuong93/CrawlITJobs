@@ -6,6 +6,7 @@ import pandas as pd
 from crawlit.scrapers import get_scrapers
 from crawlit.scrapers.jobspy_adapter import dataframe_to_raw_jobs
 from crawlit.scrapers.topcv import TopCVScraper
+from crawlit.scrapers.topdev import TopDevScraper
 from crawlit.scrapers.vieclamcantho import ViecLamCanThoScraper
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -187,6 +188,56 @@ def test_topcv_fetch_html_uses_proxy_and_triggers_stealth_fallback(monkeypatch):
 
     # Subsequent pages go straight to StealthyFetcher without retrying blocked Fetcher.
     scraper.fetch_html("https://www.topcv.vn/page/2")
+    assert len(fetcher_calls) == 3
+    assert len(stealthy_calls) == 2
+
+
+def test_topdev_fetch_uses_scrapling_proxy_and_stealth_fallback(monkeypatch):
+    import crawlit.scrapers.topdev as topdev_module
+    from crawlit.config import Settings
+
+    fixture = (FIXTURES / "topdev.json").read_text(encoding="utf-8")
+    fetcher_calls = []
+    stealthy_calls = []
+
+    class _BlockedFetcher:
+        @staticmethod
+        def get(url, **kwargs):
+            fetcher_calls.append(kwargs)
+            return SimpleNamespace(status=403, encoding="utf-8", body=b'{"detail":"Forbidden"}')
+
+    class _FakeStealthyFetcher:
+        @staticmethod
+        def fetch(url, **kwargs):
+            stealthy_calls.append(kwargs)
+            return SimpleNamespace(status=200, encoding="utf-8", body=fixture.encode("utf-8"))
+
+    monkeypatch.setattr(topdev_module, "Fetcher", _BlockedFetcher)
+    monkeypatch.setattr(topdev_module, "StealthyFetcher", _FakeStealthyFetcher)
+    monkeypatch.setattr(topdev_module.time, "sleep", lambda _: None)
+
+    settings = Settings(
+        supabase_url="",
+        supabase_anon_key="",
+        supabase_service_role_key="",
+        topcv_proxy="http://user:pass@proxy.example:8080",
+    )
+    scraper = TopDevScraper(settings)
+    jobs = scraper.fetch_jobs(max_pages=1)
+
+    assert len(jobs) == 1
+    assert jobs[0].title == "Backend Python / FastAPI Developer"
+    assert len(fetcher_calls) == 3
+    assert all(call["proxy"] == "http://user:pass@proxy.example:8080" for call in fetcher_calls)
+    assert len(stealthy_calls) == 1
+    assert stealthy_calls[0]["proxy"] == "http://user:pass@proxy.example:8080"
+    assert stealthy_calls[0]["solve_cloudflare"] is True
+    assert stealthy_calls[0]["network_idle"] is False
+    assert stealthy_calls[0]["retries"] == 1
+    assert scraper._use_stealthy is True
+
+    # Subsequent pages go straight to StealthyFetcher without retrying Fetcher.
+    scraper.fetch_text("https://api.topdev.vn/td/v2/jobs?page=2")
     assert len(fetcher_calls) == 3
     assert len(stealthy_calls) == 2
 

@@ -23,6 +23,7 @@ Trong repo GitHub → **Settings → Secrets and variables → Actions → New r
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `TOPCV_PROXY` (tùy chọn, nên có): proxy residential cho `topcv.vn`, ví dụ `http://user:pass@host:port`. GitHub Actions runner bị Cloudflare chặn IP datacenter; có thể đặt thêm biến `TOPCV_STEALTHY=1` để ưu tiên `StealthyFetcher`.
+- `TOPDEV_PROXY` (tùy chọn): proxy riêng cho `api.topdev.vn`; nếu không đặt sẽ dùng chung `TOPCV_PROXY`. Có thể đặt biến `TOPDEV_STEALTHY=1` để ưu tiên `StealthyFetcher` cho TopDev.
 
 Workflow `.github/workflows/crawl.yml` sẽ tự chạy định kỳ **mỗi 8 giờ** (08:00, 16:00 và 00:00 giờ Việt Nam) hoặc chạy thủ công qua tab **Actions → Crawl Can Tho IT Jobs → Run workflow**.
 
