@@ -181,6 +181,8 @@ def test_topcv_fetch_html_uses_proxy_and_triggers_stealth_fallback(monkeypatch):
     assert len(stealthy_calls) == 1
     assert stealthy_calls[0]["proxy"] == "http://user:pass@proxy.example:8080"
     assert stealthy_calls[0]["solve_cloudflare"] is True
+    assert stealthy_calls[0]["network_idle"] is False
+    assert stealthy_calls[0]["retries"] == 1
     assert scraper._use_stealthy is True
 
     # Subsequent pages go straight to StealthyFetcher without retrying blocked Fetcher.

@@ -99,7 +99,12 @@ class TopCVScraper(BaseScraper):
                     "headless": True,
                     "solve_cloudflare": True,
                     "timeout": 60_000,
-                    "network_idle": True,
+                    # TopCV has long-lived tracking connections, so network_idle would
+                    # block until the 60s timeout twice per request. DOM loaded is enough
+                    # because job cards are server-rendered.
+                    "network_idle": False,
+                    "wait": 500,
+                    "retries": 1,
                     "extra_headers": {"Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8"},
                 }
                 if self.settings.topcv_proxy:
