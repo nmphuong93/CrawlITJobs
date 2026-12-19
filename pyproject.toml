@@ -19,6 +19,7 @@ dependencies = [
     "streamlit>=1.35",
     "plotly>=5.20",
     "python-jobspy>=1.1.75",
+    "scrapling>=0.3",
 ]
 
 [project.optional-dependencies]

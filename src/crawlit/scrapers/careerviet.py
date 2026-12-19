@@ -2,42 +2,48 @@ from __future__ import annotations
 
 from urllib.parse import urljoin
 
-from bs4 import BeautifulSoup
-
 from crawlit.models import RawJob
 from crawlit.scrapers.base import BaseScraper
 
 
 class CareerVietScraper(BaseScraper):
-    """Scraper for careerviet.vn IT jobs in Can Tho."""
+    """Scraper for careerviet.vn IT jobs in Can Tho using Scrapling Selector."""
 
     source_name = "careerviet"
     base_url = "https://careerviet.vn"
 
     def parse_listing(self, content: str) -> list[RawJob]:
-        soup = BeautifulSoup(content, "html.parser")
+        page = self.parse_html(content)
         jobs: list[RawJob] = []
-        for idx, card in enumerate(soup.select(".job-item, .campaign-job-card__info")):
-            link_el = card.select_one("a.job_link, .campaign-job-card__title a, h2 a")
-            if not link_el or not link_el.get("href"):
+        for idx, card in enumerate(page.css(".job-item, .campaign-job-card__info")):
+            link_el = card.css("a.job_link, .campaign-job-card__title a, h2 a").first
+            if not link_el:
                 continue
-            href = urljoin(self.base_url, str(link_el["href"]).strip())
-            title = link_el.get_text(" ", strip=True)
-            company_el = card.select_one(".company-name, .campaign-job-card__company")
-            loc_el = card.select_one(".location")
-            sal_el = card.select_one(".salary")
-            desc_el = card.select_one(".caption, .description")
-            job_id = str(card.get("id") or card.get("data-id") or href.rstrip("/").split("/")[-1] or idx)
+            href_raw = link_el.attrib.get("href")
+            if not href_raw:
+                continue
+            href = urljoin(self.base_url, str(href_raw).strip())
+            title = " ".join(link_el.get_all_text().split())
+            company_el = card.css(".company-name, .campaign-job-card__company").first
+            loc_el = card.css(".location").first
+            sal_el = card.css(".salary").first
+            desc_el = card.css(".caption, .description").first
+            job_id = str(
+                card.attrib.get("id")
+                or card.attrib.get("data-id")
+                or href.rstrip("/").split("/")[-1]
+                or idx
+            )
             jobs.append(
                 RawJob(
                     source=self.source_name,
                     source_job_id=job_id,
                     job_url=href,
                     title=title,
-                    company_name=company_el.get_text(" ", strip=True) if company_el else "Không rõ",
-                    location_raw=loc_el.get_text(" ", strip=True) if loc_el else "Cần Thơ",
-                    salary_raw=sal_el.get_text(" ", strip=True) if sal_el else "",
-                    description_text=desc_el.get_text(" ", strip=True) if desc_el else "",
+                    company_name=" ".join(company_el.get_all_text().split()) if company_el else "Không rõ",
+                    location_raw=" ".join(loc_el.get_all_text().split()) if loc_el else "Cần Thơ",
+                    salary_raw=" ".join(sal_el.get_all_text().split()) if sal_el else "",
+                    description_text=" ".join(desc_el.get_all_text().split()) if desc_el else "",
                     raw_payload={"url": href, "title": title},
                 )
             )
