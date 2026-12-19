@@ -20,6 +20,7 @@ SCRAPER_REGISTRY: dict[str, type[BaseScraper]] = {
 
 DEFAULT_SOURCES: list[str] = [
     "vieclamcantho",
+    "topcv",
     "vietnamworks",
     "topdev",
     "careerviet",
