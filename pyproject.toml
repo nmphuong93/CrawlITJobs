@@ -7,6 +7,8 @@ name = "crawlit"
 version = "0.1.0"
 description = "Crawl, normalize, analyze, and export Can Tho IT job postings"
 readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Phuong Ngo"}]
 requires-python = ">=3.11"
 dependencies = [
     "httpx>=0.27",
@@ -25,6 +27,11 @@ dependencies = [
 dev = [
     "pytest>=8.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/nmphuong93/CrawlITJobs"
+Repository = "https://github.com/nmphuong93/CrawlITJobs"
+Issues = "https://github.com/nmphuong93/CrawlITJobs/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
