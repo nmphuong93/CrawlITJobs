@@ -243,6 +243,78 @@ def test_summarize_source_health_covers_all_core_sources():
     assert warnings["vietnamworks"] == "Không có lượt chạy"
 
 
+def test_summarize_source_health_tiered_warnings():
+    runs_df = pd.DataFrame(
+        [
+            {"source": "topcv", "started_at": "2026-12-10T01:00:00Z", "status": "success", "jobs_fetched": 10, "jobs_new": 1, "jobs_updated": 2},
+            {"source": "topcv", "started_at": "2026-12-10T02:00:00Z", "status": "failed", "jobs_fetched": 0, "jobs_new": 0, "jobs_updated": 0},
+            {"source": "topcv", "started_at": "2026-12-10T03:00:00Z", "status": "failed", "jobs_fetched": 0, "jobs_new": 0, "jobs_updated": 0},
+            {"source": "careerviet", "started_at": "2026-12-10T01:00:00Z", "status": "success", "jobs_fetched": 50, "jobs_new": 0, "jobs_updated": 0},
+            *[{"source": "vietnamworks", "started_at": f"2026-12-{(i % 28) + 1:02d}T01:00:00Z", "status": "success", "jobs_fetched": 10, "jobs_new": 1, "jobs_updated": 1} for i in range(1, 20)],
+            {"source": "vietnamworks", "started_at": "2026-12-11T01:00:00Z", "status": "failed", "jobs_fetched": 0, "jobs_new": 0, "jobs_updated": 0},
+        ]
+    )
+    health = summarize_source_health(runs_df, month="2026-12")
+    warnings = dict(zip(health["source"], health["warning"]))
+    assert warnings["topcv"] == "Bị chặn / lỗi nặng"
+    assert warnings["careerviet"] == "0 tin IT hợp lệ"
+    assert warnings["vietnamworks"] == "Lỗi nhẹ"
+
+
+def test_upsert_normalized_jobs_dedupes_within_batch():
+    from crawlit.models import NormalizedJob
+
+    class _MockResult:
+        def __init__(self, data):
+            self.data = data
+
+    class _MockTable:
+        def __init__(self, calls):
+            self._calls = calls
+            self._op = None
+
+        def select(self, cols):
+            self._op = "select"
+            return self
+
+        def in_(self, col, vals):
+            return self
+
+        def upsert(self, payload, on_conflict=None):
+            self._op = "upsert"
+            self._calls.append(("upsert", len(payload), [r["dedupe_hash"] for r in payload], payload[0]["source_urls"]))
+            return self
+
+        def execute(self):
+            return _MockResult([])
+
+    class _MockClient:
+        def __init__(self):
+            self.calls = []
+
+        def table(self, name):
+            return _MockTable(self.calls)
+
+    repo = SupabaseRepository.__new__(SupabaseRepository)
+    repo.client = _MockClient()
+    j1 = NormalizedJob(
+        dedupe_hash="same-hash",
+        title="Python Dev",
+        title_norm="python dev",
+        company_name="Cty A",
+        company_norm="cty a",
+        work_mode="onsite",
+        role_category="software_dev",
+        level="junior",
+        primary_source="careerviet",
+        source_urls={"careerviet": "https://a/1"},
+    )
+    j2 = j1.model_copy(update={"source_urls": {"careerviet": "https://a/2"}})
+    new_cnt, upd_cnt = repo.upsert_normalized_jobs([j1, j2])
+    assert (new_cnt, upd_cnt) == (1, 0)
+    assert repo.client.calls[0][1] == 1
+
+
 def test_missing_columns_and_nan_role_level_safe():
     df = pd.DataFrame(
         [

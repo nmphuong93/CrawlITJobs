@@ -51,13 +51,18 @@ class CareerVietScraper(BaseScraper):
 
     def fetch_jobs(self, max_pages: int = 5) -> list[RawJob]:
         all_jobs: list[RawJob] = []
+        seen_ids: set[str] = set()
         for page in range(1, max_pages + 1):
             url = f"{self.base_url}/viec-lam/cntt-phan-mem-tai-can-tho-c1l65-trang-{page}-vi.html"
             html = self.get_text(url)
             items = self.parse_listing(html)
             if not items:
                 break
-            all_jobs.extend(items)
+            new_items = [item for item in items if item.source_job_id not in seen_ids]
+            if not new_items:
+                break
+            seen_ids.update(item.source_job_id for item in new_items)
+            all_jobs.extend(new_items)
             if page < max_pages:
                 self.polite_sleep()
         return all_jobs

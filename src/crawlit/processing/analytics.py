@@ -378,10 +378,16 @@ def summarize_source_health(
 
         if success == 0 and failed > 0:
             warning = "Lỗi toàn bộ"
-        elif failed > 0:
-            warning = "Có lỗi crawl"
+        elif failed > 0 and rate < 50.0:
+            warning = "Bị chặn / lỗi nặng"
         elif fetched == 0:
             warning = "0 tin thu thập"
+        elif (new_cnt + upd_cnt) == 0:
+            warning = "0 tin IT hợp lệ"
+        elif failed > 0 and rate < 95.0:
+            warning = "Có lỗi crawl"
+        elif failed > 0:
+            warning = "Lỗi nhẹ"
         else:
             warning = ""
 

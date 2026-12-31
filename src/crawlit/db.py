@@ -62,7 +62,14 @@ class SupabaseRepository:
     def upsert_normalized_jobs(self, jobs: list[NormalizedJob]) -> tuple[int, int]:
         if not jobs:
             return 0, 0
-        hashes = [j.dedupe_hash for j in jobs]
+        deduped_jobs: dict[str, NormalizedJob] = {}
+        for job in jobs:
+            if job.dedupe_hash in deduped_jobs:
+                deduped_jobs[job.dedupe_hash].source_urls.update(job.source_urls)
+            else:
+                deduped_jobs[job.dedupe_hash] = job.model_copy(deep=True)
+        unique_jobs = list(deduped_jobs.values())
+        hashes = [j.dedupe_hash for j in unique_jobs]
         existing_res = (
             self.client.table("jobs")
             .select("dedupe_hash, first_seen_at, source_urls")
@@ -78,7 +85,7 @@ class SupabaseRepository:
         updated_count = 0
         rows_to_upsert: list[dict[str, Any]] = []
 
-        for job in jobs:
+        for job in unique_jobs:
             payload = job.model_dump(mode="json")
             if job.dedupe_hash in existing_map:
                 prev = existing_map[job.dedupe_hash]
