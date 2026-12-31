@@ -1,11 +1,11 @@
 # CrawlITJobs — Thu thập & Đánh giá Việc làm IT tại Cần Thơ
 
-Hệ thống tự động thu thập tin tuyển dụng IT tại TP. Cần Thơ qua **GitHub Actions**, lưu trữ lịch sử & khử trùng lặp trên **Supabase (PostgreSQL)**, trực quan hóa trên **Streamlit Community Cloud** và xuất báo cáo **Excel 4 sheet (`.xlsx`)**.
+Hệ thống tự động thu thập tin tuyển dụng IT tại TP. Cần Thơ qua **GitHub Actions**, lưu trữ lịch sử & khử trùng lặp trên **Supabase (PostgreSQL)**, trực quan hóa trên **Streamlit Community Cloud** và xuất báo cáo **Excel 6 sheet (`.xlsx`)**.
 
 ## Kiến trúc
-- **Crawler & Processing (`src/crawlit/`):** Thu thập từ 4 nguồn MVP (`vieclamcantho`, `topcv`, `careerviet`, `vietnamworks`), lọc nhiễu IT, phân loại `work_mode` (`onsite` / `hybrid` / `remote`), chuẩn hóa lương VND/tháng, trích xuất `role_category` / `level` / `skills`, khử trùng lặp qua `dedupe_hash`.
+- **Crawler & Processing (`src/crawlit/`):** Thu thập từ 5 nguồn (`vieclamcantho`, `topcv`, `careerviet`, `vietnamworks`, `topdev`), lọc nhiễu IT, phân loại `work_mode` (`onsite` / `hybrid` / `remote`), chuẩn hóa lương VND/tháng, trích xuất `role_category` / `level` / `skills` (7 nhóm kỹ năng), tính chỉ số thị trường theo tháng (`analytics.py`), khử trùng lặp qua `dedupe_hash`.
 - **Database (`supabase/migrations/001_init_schema.sql`):** Lưu `crawl_runs`, `raw_jobs`, `jobs`, kèm các view tổng hợp và Row Level Security (RLS).
-- **Dashboard (`app/dashboard.py`):** Giao diện Streamlit + Plotly với bộ lọc đa chiều và nút tải trực tiếp file Excel 4 sheet (`Tong_Quan`, `Danh_Sach_Viec_Lam`, `Thong_Ke_Ky_Nang`, `Thong_Ke_Cong_Ty`).
+- **Dashboard (`app/dashboard.py`):** Giao diện Streamlit + Plotly với bộ chọn tháng báo cáo (`YYYY-MM`), KPI MoM, Kỹ năng tăng mạnh (Skill Momentum), lương theo vị trí × cấp bậc, phân bố quận/huyện, độ phủ 5 nguồn và nút tải file Excel 6 sheet (`Tong_Quan`, `Danh_Sach_Viec_Lam`, `Thong_Ke_Ky_Nang`, `Thong_Ke_Cong_Ty`, `Ky_Nang_Tang_Manh`, `Suc_Khoe_Nguon`).
 
 ## Hướng dẫn cài đặt & Triển khai
 
@@ -48,8 +48,12 @@ pytest -v
 # Chạy crawl thủ công
 python scripts/run_crawl.py --sources all --max-pages 3
 
-# Xuất báo cáo Excel
+# Xuất báo cáo Excel (toàn bộ hoặc theo tháng YYYY-MM)
 python scripts/run_export.py --output can_tho_it_jobs.xlsx
+python scripts/run_export.py --month 2026-12 --output can_tho_it_jobs_2026-12.xlsx
+
+# Backfill kỹ năng cho dữ liệu đã lưu trong Supabase
+python scripts/backfill_skills.py --dry-run
 
 # Mở Dashboard Streamlit
 streamlit run app/dashboard.py

@@ -33,40 +33,116 @@ _LEVEL_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("junior", ("junior", "jr.")),
 )
 
-_SKILL_PATTERNS: tuple[tuple[str, str], ...] = (
-    ("Python", r"\bpython\b"),
-    ("Java", r"\bjava\b"),
-    ("JavaScript", r"\bjavascript\b|\bjs\b"),
-    ("TypeScript", r"\btypescript\b|\bts\b"),
-    ("PHP", r"\bphp\b"),
-    ("C#", r"c#|\bdotnet\b|\.net"),
-    ("Go", r"\bgolang\b"),
-    ("Node.js", r"\bnode\.?js\b"),
-    ("React", r"\breact(?:\.?js)?\b"),
-    ("Vue", r"\bvue(?:\.?js)?\b"),
-    ("Angular", r"\bangular\b"),
-    ("Next.js", r"\bnext\.?js\b"),
-    ("Flutter", r"\bflutter\b"),
-    ("Laravel", r"\blaravel\b"),
-    ("Spring Boot", r"\bspring\s*boot\b"),
-    ("FastAPI", r"\bfastapi\b"),
-    ("Django", r"\bdjango\b"),
-    ("SQL", r"\bsql\b"),
-    ("PostgreSQL", r"\bpostgres(?:ql)?\b"),
-    ("MySQL", r"\bmysql\b"),
-    ("MongoDB", r"\bmongodb\b"),
-    ("Docker", r"\bdocker\b"),
-    ("Kubernetes", r"\bkubernetes\b|\bk8s\b"),
-    ("AWS", r"\baws\b"),
-    ("Azure", r"\bazure\b"),
-    ("GCP", r"\bgcp\b|google cloud"),
-    ("Git", r"\bgit\b"),
-    ("Linux", r"\blinux\b"),
-    ("Selenium", r"\bselenium\b"),
-    ("Playwright", r"\bplaywright\b"),
-    ("Power BI", r"\bpower\s*bi\b"),
-    ("Odoo", r"\bodoo\b"),
+SKILL_GROUP_ORDER: tuple[str, ...] = (
+    "Backend",
+    "Frontend",
+    "Mobile",
+    "Data/AI & LLM",
+    "Cloud/DevOps/CI-CD",
+    "QA/Testing",
+    "ERP/BI/Tools",
+    "Other",
 )
+
+# (label, group, regex_pattern)
+SKILL_CATALOG: tuple[tuple[str, str, str], ...] = (
+    # Backend
+    ("Python", "Backend", r"\bpython\b"),
+    ("Java", "Backend", r"\bjava\b"),
+    ("PHP", "Backend", r"\bphp\b"),
+    ("C#", "Backend", r"\bc#(?![\w])|\bdotnet\b|\basp\.net\b|(?<![a-z0-9/])\.net\b"),
+    ("Go", "Backend", r"\bgolang\b"),
+    ("Node.js", "Backend", r"\bnode\.?js\b"),
+    ("Laravel", "Backend", r"\blaravel\b"),
+    ("Spring Boot", "Backend", r"\bspring\s*boot\b"),
+    ("FastAPI", "Backend", r"\bfastapi\b"),
+    ("Django", "Backend", r"\bdjango\b"),
+    ("Express.js", "Backend", r"\bexpress\.?js\b"),
+    ("NestJS", "Backend", r"\bnest\.?js\b"),
+    ("Ruby", "Backend", r"\bruby(?:\s+on\s+rails)?\b|\brails\b"),
+    ("Rust", "Backend", r"\brust\b"),
+    ("GraphQL", "Backend", r"\bgraphql\b"),
+    ("REST API", "Backend", r"\brest(?:ful)?\s*api\b"),
+    ("SQL", "Backend", r"\bsql\b"),
+    ("PostgreSQL", "Backend", r"\bpostgres(?:ql)?\b"),
+    ("MySQL", "Backend", r"\bmysql\b"),
+    ("MongoDB", "Backend", r"\bmongodb\b"),
+    ("Redis", "Backend", r"\bredis\b"),
+    ("SQL Server", "Backend", r"\bsql\s*server\b|\bmssql\b"),
+    ("Oracle DB", "Backend", r"\boracle\b"),
+    # Frontend
+    ("JavaScript", "Frontend", r"\bjavascript\b|\bjs\b"),
+    ("TypeScript", "Frontend", r"\btypescript\b|\bts\b"),
+    ("React", "Frontend", r"\breact(?!\s+native)(?:\.?js)?\b"),
+    ("Vue", "Frontend", r"\bvue(?:\.?js)?\b"),
+    ("Angular", "Frontend", r"\bangular\b"),
+    ("Next.js", "Frontend", r"\bnext\.?js\b"),
+    ("Nuxt.js", "Frontend", r"\bnuxt(?:\.?js)?\b"),
+    ("Tailwind CSS", "Frontend", r"\btailwind(?:\s*css)?\b"),
+    ("HTML/CSS", "Frontend", r"\bhtml5?\b|\bcss3?\b"),
+    # Mobile
+    ("Flutter", "Mobile", r"\bflutter\b"),
+    ("React Native", "Mobile", r"\breact\s+native\b"),
+    ("Kotlin", "Mobile", r"\bkotlin\b"),
+    ("Swift", "Mobile", r"\bswift\b"),
+    ("Android", "Mobile", r"\bandroid\b"),
+    ("iOS", "Mobile", r"\bios\b"),
+    # Data/AI & LLM
+    ("Machine Learning", "Data/AI & LLM", r"\bmachine\s+learning\b"),
+    ("Deep Learning", "Data/AI & LLM", r"\bdeep\s+learning\b"),
+    ("AI / LLM", "Data/AI & LLM", r"\bllm\b|\bgenai\b|\bgenerative\s+ai\b|\bopenai\b|\bprompt\s+engineering\b|\bai\s+agent\b|\bai\s+engineer\b"),
+    ("RAG / LangChain", "Data/AI & LLM", r"\brag\b|\blangchain\b|\bllamaindex\b"),
+    ("PyTorch", "Data/AI & LLM", r"\bpytorch\b"),
+    ("TensorFlow", "Data/AI & LLM", r"\btensorflow\b"),
+    ("Pandas", "Data/AI & LLM", r"\bpandas\b"),
+    ("Spark", "Data/AI & LLM", r"\b(?:apache\s+)?spark\b|\bpyspark\b"),
+    ("Airflow", "Data/AI & LLM", r"\bairflow\b"),
+    ("dbt", "Data/AI & LLM", r"\bdbt\b"),
+    ("ETL", "Data/AI & LLM", r"\betl\b"),
+    # Cloud/DevOps/CI-CD
+    ("Docker", "Cloud/DevOps/CI-CD", r"\bdocker\b"),
+    ("Kubernetes", "Cloud/DevOps/CI-CD", r"\bkubernetes\b|\bk8s\b"),
+    ("AWS", "Cloud/DevOps/CI-CD", r"\baws\b"),
+    ("Azure", "Cloud/DevOps/CI-CD", r"\bazure\b"),
+    ("GCP", "Cloud/DevOps/CI-CD", r"\bgcp\b|google cloud"),
+    ("Linux", "Cloud/DevOps/CI-CD", r"\blinux\b"),
+    ("Git", "Cloud/DevOps/CI-CD", r"\bgit\b"),
+    ("CI/CD", "Cloud/DevOps/CI-CD", r"\bci\s*/?\s*cd\b"),
+    ("GitHub Actions", "Cloud/DevOps/CI-CD", r"\bgithub\s+actions\b"),
+    ("GitLab CI", "Cloud/DevOps/CI-CD", r"\bgitlab\s+ci\b"),
+    ("Jenkins", "Cloud/DevOps/CI-CD", r"\bjenkins\b"),
+    ("Terraform", "Cloud/DevOps/CI-CD", r"\bterraform\b"),
+    ("Nginx", "Cloud/DevOps/CI-CD", r"\bnginx\b"),
+    ("Kafka", "Cloud/DevOps/CI-CD", r"\bkafka\b"),
+    # QA/Testing
+    ("Selenium", "QA/Testing", r"\bselenium\b"),
+    ("Playwright", "QA/Testing", r"\bplaywright\b"),
+    ("Cypress", "QA/Testing", r"\bcypress\b"),
+    ("Appium", "QA/Testing", r"\bappium\b"),
+    ("JMeter", "QA/Testing", r"\bjmeter\b"),
+    ("Postman", "QA/Testing", r"\bpostman\b"),
+    # ERP/BI/Tools
+    ("Odoo", "ERP/BI/Tools", r"\bodoo\b"),
+    ("SAP", "ERP/BI/Tools", r"\bsap\b"),
+    ("Power BI", "ERP/BI/Tools", r"\bpower\s*bi\b"),
+    ("Tableau", "ERP/BI/Tools", r"\btableau\b"),
+    ("Looker", "ERP/BI/Tools", r"\blooker\b"),
+    ("Figma", "ERP/BI/Tools", r"\bfigma\b"),
+    ("Jira", "ERP/BI/Tools", r"\bjira\b"),
+)
+
+_SKILL_PATTERNS: tuple[tuple[str, str], ...] = tuple(
+    (label, pattern) for label, _group, pattern in SKILL_CATALOG
+)
+
+SKILL_GROUPS: dict[str, str] = {
+    label: group for label, group, _pattern in SKILL_CATALOG
+}
+
+
+def get_skill_group(skill: str) -> str:
+    """Return the taxonomy group for a canonical skill label, or 'Other'."""
+    return SKILL_GROUPS.get(skill, "Other")
 
 
 def classify_role(title: str, description: str) -> str:
