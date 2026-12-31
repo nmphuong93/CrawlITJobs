@@ -7,6 +7,7 @@ import pandas as pd
 from supabase import Client, create_client
 
 from crawlit.models import CrawlRunResult, NormalizedJob, RawJob
+from crawlit.processing.analytics import month_bounds_utc
 
 
 class SupabaseRepository:
@@ -108,13 +109,86 @@ class SupabaseRepository:
         )
         return len(res.data or [])
 
+    def _fetch_paginated(
+        self,
+        table: str,
+        select_cols: str,
+        order_col: str,
+        *,
+        limit: int = 5000,
+        page_size: int = 1000,
+        gte_col: str | None = None,
+        gte_val: str | None = None,
+        lt_col: str | None = None,
+        lt_val: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Fetch up to `limit` rows in `page_size` batches to bypass PostgREST 1,000-row caps."""
+        if limit <= 0:
+            return []
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        while len(rows) < limit:
+            batch_size = min(page_size, limit - len(rows))
+            query = self.client.table(table).select(select_cols)
+            if gte_col and gte_val is not None:
+                query = query.gte(gte_col, gte_val)
+            if lt_col and lt_val is not None:
+                query = query.lt(lt_col, lt_val)
+            res = (
+                query.order(order_col, desc=True)
+                .order("id", desc=True)
+                .range(offset, offset + batch_size - 1)
+                .execute()
+            )
+            batch = list(res.data or [])
+            rows.extend(batch)
+            if len(batch) < batch_size:
+                break
+            offset += len(batch)
+        return rows[:limit]
+
     def fetch_jobs_dataframe(self, limit: int = 5000) -> pd.DataFrame:
-        res = (
+        rows = self._fetch_paginated("jobs", "*", "last_seen_at", limit=limit)
+        return pd.DataFrame(rows)
+
+    def fetch_jobs_for_skill_backfill(self, limit: int = 5000) -> list[dict[str, Any]]:
+        """Fetch job id, title, description_text, and current skills for re-enrichment."""
+        return self._fetch_paginated(
+            "jobs",
+            "id, title, description_text, skills",
+            "last_seen_at",
+            limit=limit,
+        )
+
+    def update_job_skills(self, job_id: str, skills: list[str]) -> None:
+        """Update only the skills column for a job row, preserving dedupe_hash."""
+        (
             self.client.table("jobs")
-            .select("*")
-            .order("last_seen_at", desc=True)
-            .limit(limit)
+            .update({"skills": skills})
+            .eq("id", job_id)
             .execute()
         )
-        rows = res.data or []
+
+    def fetch_crawl_runs_dataframe(
+        self,
+        month: str | None = None,
+        limit: int = 5000,
+    ) -> pd.DataFrame:
+        """Fetch crawl_runs logs, optionally filtered to a YYYY-MM UTC month."""
+        gte_val: str | None = None
+        lt_val: str | None = None
+        if month:
+            start_dt, end_dt = month_bounds_utc(month)
+            gte_val = start_dt.isoformat()
+            lt_val = end_dt.isoformat()
+        rows = self._fetch_paginated(
+            "crawl_runs",
+            "id, source, started_at, finished_at, status, jobs_fetched, jobs_new, jobs_updated, error_message",
+            "started_at",
+            limit=limit,
+            gte_col="started_at" if month else None,
+            gte_val=gte_val,
+            lt_col="started_at" if month else None,
+            lt_val=lt_val,
+        )
         return pd.DataFrame(rows)

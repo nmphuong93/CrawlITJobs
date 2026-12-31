@@ -9,6 +9,12 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 import pandas as pd
 
+from crawlit.processing.analytics import (
+    compute_monthly_kpis,
+    compute_skill_momentum,
+    summarize_source_health,
+)
+
 _HEADER_FILL = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
 _HEADER_FONT = Font(color="FFFFFF", bold=True)
 _LINK_FONT = Font(color="0563C1", underline="single")
@@ -63,9 +69,15 @@ def _style_sheet(ws: openpyxl.worksheet.worksheet.Worksheet, vnd_cols: set[int] 
 def export_jobs_to_excel(
     df: pd.DataFrame,
     filters_summary: dict[str, str] | None = None,
+    *,
+    month: str | None = None,
+    full_df: pd.DataFrame | None = None,
+    runs_df: pd.DataFrame | None = None,
+    min_jobs: int = 3,
 ) -> bytes:
-    """Export normalized jobs DataFrame to a 4-sheet formatted Excel workbook."""
+    """Export normalized jobs DataFrame to a 6-sheet formatted Excel workbook."""
     wb = openpyxl.Workbook()
+    base_df = full_df if full_df is not None else df
 
     # Sheet 1: Tong_Quan
     ws_overview = wb.active
@@ -99,6 +111,20 @@ def export_jobs_to_excel(
     if filters_summary:
         for k, v in filters_summary.items():
             overview_rows.append((f"Bộ lọc — {k}", v))
+    if month:
+        mk = compute_monthly_kpis(base_df, month)
+        overview_rows.extend(
+            [
+                ("Tháng báo cáo", month),
+                ("Tin mới trong tháng", mk["new_jobs"]),
+                ("Biến động tin mới (MoM)", mk["new_jobs_delta"] if mk["has_prev_data"] else "N/A"),
+                ("Tin đang mở trong tháng", mk["active_jobs"]),
+                (
+                    "Biến động lương trung vị (MoM)",
+                    mk["median_salary_delta_vnd"] if mk["median_salary_delta_vnd"] is not None else "N/A",
+                ),
+            ]
+        )
     for k, v in overview_rows:
         ws_overview.append([k, v])
     _style_sheet(ws_overview, vnd_cols={2})
@@ -206,6 +232,60 @@ def export_jobs_to_excel(
             med = int(r["median_sal"]) if pd.notna(r["median_sal"]) else None
             ws_companies.append([r["company"], int(r["job_count"]), r["roles"], med])
     _style_sheet(ws_companies, vnd_cols={4})
+
+    # Sheet 5: Ky_Nang_Tang_Manh
+    ws_momentum = wb.create_sheet("Ky_Nang_Tang_Manh")
+    ws_momentum.append(
+        ["Kỹ năng", "Nhóm", "Số tin tháng này", "Số tin tháng trước", "ΔN", "Tỷ trọng (%)", "Δpp", "Trạng thái"]
+    )
+    if month:
+        mom_df = compute_skill_momentum(base_df, month, min_jobs=min_jobs)
+        for _, r in mom_df.iterrows():
+            ws_momentum.append(
+                [
+                    r["skill"],
+                    r["group"],
+                    int(r["current_count"]),
+                    int(r["prev_count"]) if pd.notna(r["prev_count"]) else "N/A",
+                    int(r["delta_n"]) if pd.notna(r["delta_n"]) else "N/A",
+                    float(r["share_pct"]),
+                    float(r["delta_pp"]) if pd.notna(r["delta_pp"]) else "N/A",
+                    r["status"],
+                ]
+            )
+    _style_sheet(ws_momentum)
+
+    # Sheet 6: Suc_Khoe_Nguon
+    ws_health = wb.create_sheet("Suc_Khoe_Nguon")
+    ws_health.append(
+        [
+            "Nguồn",
+            "Số lượt chạy",
+            "Thành công",
+            "Thất bại",
+            "Tin thu thập",
+            "Tin mới",
+            "Tin cập nhật",
+            "Tỷ lệ thành công (%)",
+            "Cảnh báo",
+        ]
+    )
+    health_df = summarize_source_health(runs_df if runs_df is not None else pd.DataFrame(), month=month)
+    for _, r in health_df.iterrows():
+        ws_health.append(
+            [
+                r["source"],
+                int(r["runs_total"]),
+                int(r["runs_success"]),
+                int(r["runs_failed"]),
+                int(r["jobs_fetched"]),
+                int(r["jobs_new"]),
+                int(r["jobs_updated"]),
+                float(r["success_rate_pct"]),
+                r["warning"],
+            ]
+        )
+    _style_sheet(ws_health)
 
     buf = BytesIO()
     wb.save(buf)
