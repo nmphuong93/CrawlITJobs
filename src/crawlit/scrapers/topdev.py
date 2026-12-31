@@ -197,6 +197,7 @@ class TopDevScraper(BaseScraper):
 
     def fetch_jobs(self, max_pages: int = 5) -> list[RawJob]:
         all_jobs: list[RawJob] = []
+        seen_ids: set[str] = set()
         fields = "id,title,salary,company,addresses,skills_str,detail_url,job_types_str,job_levels_str"
         for page in range(1, max_pages + 1):
             url = f"{self.api_url}?fields[job]={fields}&locale=vi_VN&page={page}&region_ids=92"
@@ -204,7 +205,11 @@ class TopDevScraper(BaseScraper):
             items = self.parse_listing(text)
             if not items:
                 break
-            all_jobs.extend(items)
+            new_items = [item for item in items if item.source_job_id not in seen_ids]
+            if not new_items:
+                break
+            seen_ids.update(item.source_job_id for item in new_items)
+            all_jobs.extend(new_items)
             if page < max_pages:
                 self.polite_sleep()
         return all_jobs

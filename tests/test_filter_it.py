@@ -39,3 +39,13 @@ def test_accepts_remote_job_as_remote_mode():
     res = evaluate_job_relevance(_make_job("Senior Python Developer (Remote)", "Cần Thơ / Remote", "100% Remote"))
     assert res.is_valid is True
     assert res.work_mode == "remote"
+
+
+def test_accepts_system_engineer_and_ai_internship_in_can_tho():
+    sys_admin = evaluate_job_relevance(
+        _make_job("Nhân viên Kỹ thuật hệ thống (Exchange Administrator)", "Cần Thơ")
+    )
+    assert sys_admin.is_valid is True
+
+    ai_intern = evaluate_job_relevance(_make_job("Project cum AI (Internship)", "Cần Thơ", "Thực tập AI"))
+    assert ai_intern.is_valid is True

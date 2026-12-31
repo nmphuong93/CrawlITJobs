@@ -273,3 +273,21 @@ def test_jobspy_dataframe_to_raw_jobs():
     assert len(jobs) == 1
     assert jobs[0].source == "jobspy"
     assert jobs[0].salary_raw == "1000 - 1500 USD"
+
+
+def test_careerviet_fetch_jobs_stops_on_repeated_clamped_page(monkeypatch):
+    from crawlit.scrapers.careerviet import CareerVietScraper
+
+    html = (FIXTURES / "careerviet.html").read_text(encoding="utf-8")
+    calls = []
+
+    def _fake_get_text(self, url):
+        calls.append(url)
+        return html
+
+    monkeypatch.setattr(CareerVietScraper, "get_text", _fake_get_text)
+    monkeypatch.setattr(CareerVietScraper, "polite_sleep", lambda self: None)
+
+    jobs = CareerVietScraper().fetch_jobs(max_pages=5)
+    assert len(jobs) >= 1
+    assert len(calls) == 2
